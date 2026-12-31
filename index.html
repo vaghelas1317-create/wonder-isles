@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WONDER ISLES — The Living Atlas</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#07182b;color:#fff;font-family:Arial,Helvetica,sans-serif;touch-action:manipulation}
+#world{position:fixed;inset:0}
+canvas{display:block}
+button{font-family:inherit;cursor:pointer}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+.topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.glass{background:linear-gradient(135deg,#102a42eF,#10233be8);border:1px solid #a9d9e966;border-radius:12px;box-shadow:0 8px 24px #0005;backdrop-filter:blur(8px)}
+.stats{display:flex;gap:7px;flex-wrap:wrap;padding:9px 11px}
+.stat{min-width:48px;text-align:center}
+.stat small{display:block;color:#a9d2e2;font-size:9px;letter-spacing:1px}
+.stat strong{display:block;font-size:17px;margin-top:3px;color:#fff}
+#islandInfo{padding:10px 13px;text-align:right;min-width:140px}
+#islandName{font-size:14px;color:#ffe19a;font-weight:bold}
+#islandSub{font-size:10px;color:#b9d5e3;margin-top:4px}
+#pause,#sound{pointer-events:auto;border:1px solid #b8dbe477;background:#102c45e8;color:white;border-radius:9px;width:36px;height:36px;font-size:16px}
+.topActions{display:flex;gap:6px}
+#challenge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(470px,92vw);padding:18px 19px;text-align:center;pointer-events:auto}
+#type{font-size:10px;letter-spacing:2px;color:#80e5e4;font-weight:bold}
+#challengeEmoji{font-size:28px;line-height:1.3;margin-top:6px}
+#question{font-size:clamp(17px,3.5vw,23px);line-height:1.3;margin:10px 0 15px}
+#choices{display:grid;grid-template-columns:1fr;gap:8px}
+.choice{width:100%;padding:12px 14px;border-radius:9px;border:1px solid #8fc7dc77;background:linear-gradient(120deg,#173d59,#16324b);color:#fff;font-size:14px;font-weight:bold;transition:.15s}
+.choice:active{transform:scale(.98)}
+.choice.correct{background:#176e57;border-color:#7ef3c0}
+.choice.wrong{background:#842e39;border-color:#ff9a9a}
+#feedback{min-height:20px;margin-top:10px;font-size:12px;color:#ffe5a6}
+#progress{height:5px;background:#263c50;border-radius:8px;overflow:hidden;margin-top:10px}
+#progressFill{height:100%;width:100%;background:linear-gradient(90deg,#42d6cc,#f5d16e)}
+#bottomHint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:1px;color:#d3e9f2;text-shadow:0 2px 5px #000;white-space:nowrap}
+#toast{position:absolute;top:27%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,5vw,32px);font-weight:900;color:#ffe29a;text-shadow:0 4px 16px #000;opacity:0;transition:opacity .25s;white-space:nowrap}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(135deg,#061424b8,#07101feF)}
+.card{width:min(540px,95vw);padding:27px 22px;text-align:center;border:1px solid #b1dce877;border-radius:18px;background:linear-gradient(145deg,#12304bF2,#0a1c31F2);box-shadow:0 20px 70px #0009}
+.logo{font-size:clamp(29px,7vw,49px);font-weight:1000;line-height:1.05;letter-spacing:1px;color:#f8df9e;text-shadow:0 4px 20px #f6a84d55}
+.logo span{display:block;font-size:clamp(14px,3.5vw,20px);letter-spacing:6px;color:#8ee8e2;margin-top:7px}
+#message{font-size:14px;line-height:1.6;color:#c5dce9;margin:20px auto;max-width:440px}
+.primary{border:1px solid #ffdf9a;border-radius:9px;padding:13px 26px;background:linear-gradient(#e9a84d,#9b542c);color:#fff;font-weight:900;letter-spacing:2px;font-size:13px;box-shadow:0 5px 18px #0005}
+.primary:active{transform:scale(.98)}
+.secondary{margin-top:10px;background:#1a3c56;border:1px solid #80b6ca;border-radius:8px;padding:10px 18px;color:#e7f8ff;font-size:12px}
+.help{font-size:11px;color:#91b6c8;line-height:1.7;margin-top:18px}
+#islandEmoji{font-size:32px;margin-bottom:6px}
+@media(max-width:520px){
+ .topbar{top:7px;left:7px;right:7px}
+ .stats{gap:5px;padding:8px}
+ .stat{min-width:38px}.stat small{font-size:8px}.stat strong{font-size:14px}
+ #islandInfo{min-width:112px;padding:8px}
+ #islandName{font-size:12px}
+ #islandSub{font-size:9px}
+ #challenge{top:53%;padding:15px}
+ .choice{padding:11px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="world"></div>
+<div id="hud">
+ <div class="topbar">
+  <div class="glass stats">
+   <div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
+   <div class="stat"><small>STARS</small><strong id="stars">0</strong></div>
+   <div class="stat"><small>LEVEL</small><strong id="level">1</strong></div>
+   <div class="stat"><small>ROUND</small><strong id="round">1</strong></div>
+   <div class="stat"><small>LIVES</small><strong id="lives">3</strong></div>
+   <div class="stat"><small>TIMER</small><strong id="timer">25</strong></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+   <div class="glass" id="islandInfo">
+    <div id="islandName">Egypt</div>
+    <div id="islandSub">The Golden Kingdom</div>
+   </div>
+   <div class="topActions">
+    <button id="sound" aria-label="Toggle sound">♫</button>
+    <button id="pause" aria-label="Pause">Ⅱ</button>
+   </div>
+  </div>
+ </div>
+ <div class="glass" id="challenge">
+  <div id="islandEmoji">🏜️</div>
+  <div id="type">DISCOVER THE WORLD</div>
+  <div id="challengeEmoji"></div>
+  <div id="question">Ready to explore?</div>
+  <div id="choices"></div>
+  <div id="feedback"></div>
+  <div id="progress"><div id="progressFill"></div></div>
+ </div>
+ <div id="toast">⭐ WONDERFUL!</div>
+ <div id="bottomHint">EXPLORE · LEARN · DISCOVER · REPEAT</div>
+</div>
+<div id="overlay">
+ <div class="card">
+  <div class="logo">WONDER ISLES<span>THE LIVING ATLAS</span></div>
+  <div id="message">Set sail on a magical adventure! Explore eight extraordinary worlds, discover hidden treasures, solve visual challenges and build your knowledge as the atlas comes alive.</div>
+  <button class="primary" id="mainBtn">START EXPLORING</button>
+  <div class="help">🌍 8 LIVING WORLDS · ♾️ ENDLESS ROUNDS · ⭐ DAILY REWARDS<br>Use ← → or A / D to sail · Tap an answer to solve each challenge<br>Learn at your own pace. Every journey is a new adventure.</div>
+ </div>
+</div>
+<script src="assets/three.min.js"></script>
+<script>
+(()=> {
+"use strict";
+const $=id=>document.getElementById(id);
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const safeNum=n=>Number.isFinite(n)?n:0;
+const islands=[
+ {name:"Egypt",sub:"The Golden Kingdom",emoji:"🏜️",sky:0xe7a85d,ground:0xc99a59,water:0x267f9c,landmark:"pyramid"},
+ {name:"Roman Colosseum",sub:"Empire of Legends",emoji:"🏛️",sky:0xe2a16c,ground:0x9b7658,water:0x277f9b,landmark:"colosseum"},
+ {name:"Great Wall of China",sub:"The Dragon's Path",emoji:"🐉",sky:0x8ab5bb,ground:0x547b62,water:0x276c88,landmark:"wall"},
+ {name:"Amazon Rainforest",sub:"The Emerald Kingdom",emoji:"🌿",sky:0x70b9a2,ground:0x27754b,water:0x187e79,landmark:"forest"},
+ {name:"Arctic",sub:"Land of Ice and Aurora",emoji:"❄️",sky:0x7daac9,ground:0xb8dce4,water:0x267d9d,landmark:"ice"},
+ {name:"Space Station",sub:"Beyond the Blue Planet",emoji:"🚀",sky:0x171b48,ground:0x394c72,water:0x192d64,landmark:"space"},
+ {name:"Underwater Atlantis",sub:"The Sunken City",emoji:"🐠",sky:0x147e9e,ground:0x237d91,water:0x075b86,landmark:"atlantis"},
+ {name:"Volcano Island",sub:"The Fire Mountain",emoji:"🌋",sky:0x9a574c,ground:0x51413c,water:0x315c70,landmark:"volcano"}
+];
+const questions=[
+ {kind:"GEOGRAPHY",q:"Which country is home to the Great Pyramids of Giza?",a:["Egypt","Greece","India"],correct:0,why:"The Great Pyramids of Giza are in Egypt."},
+ {kind:"GEOGRAPHY",q:"What is the capital city of Italy?",a:["Madrid","Rome","Athens"],correct:1,why:"Rome is the capital of Italy."},
+ {kind:"GEOGRAPHY",q:"The Great Wall is a famous landmark in which country?",a:["China","Japan","Thailand"],correct:0,why:"The Great Wall stretches across northern China."},
+ {kind:"GEOGRAPHY",q:"Which river flows through the Amazon rainforest?",a:["Nile","Amazon River","Danube"],correct:1,why:"The Amazon River flows through South America."},
+ {kind:"GEOGRAPHY",q:"Which continent contains the North Pole?",a:["Africa","Europe","No continent — it is in the Arctic Ocean"],correct:2,why:"The North Pole lies in the Arctic Ocean."},
+ {kind:"SPACE",q:"Which planet is known as the Red Planet?",a:["Mars","Venus","Neptune"],correct:0,why:"Iron-rich dust makes Mars look reddish."},
+ {kind:"OCEANS",q:"What is the largest ocean on Earth?",a:["Indian Ocean","Pacific Ocean","Arctic Ocean"],correct:1,why:"The Pacific Ocean is the largest."},
+ {kind:"HISTORY",q:"The Colosseum was built by which ancient civilization?",a:["Romans","Aztecs","Vikings"],correct:0,why:"The Colosseum was built in ancient Rome."},
+ {kind:"NATURE",q:"Which animal is famous for carrying its home on its back?",a:["Fox","Tortoise","Eagle"],correct:1,why:"A tortoise carries a protective shell."},
+ {kind:"NATURE",q:"Which animal is the tallest living land animal?",a:["Giraffe","Elephant","Camel"],correct:0,why:"Giraffes can grow taller than any other land animal."},
+ {kind:"NATURE",q:"What do bees collect from flowers?",a:["Pebbles","Nectar","Snow"],correct:1,why:"Bees collect nectar and pollen from flowers."},
+ {kind:"NATURE",q:"Which animal is known for changing its colour?",a:["Chameleon","Penguin","Horse"],correct:0,why:"Chameleons can change colour for communication and camouflage."},
+ {kind:"SCIENCE",q:"What is the closest star to Earth?",a:["Sirius","The Sun","Polaris"],correct:1,why:"The Sun is our nearest star."},
+ {kind:"SCIENCE",q:"What do plants absorb from the air?",a:["Oxygen only","Carbon dioxide","Helium"],correct:1,why:"Plants use carbon dioxide during photosynthesis."},
+ {kind:"SCIENCE",q:"At what temperature does water freeze in Celsius?",a:["0°C","50°C","100°C"],correct:0,why:"Pure water freezes at 0°C under standard conditions."},
+ {kind:"ARTS",q:"Which instrument has black and white keys?",a:["Drum","Piano","Flute"],correct:1,why:"A piano has a keyboard with black and white keys."},
+ {kind:"GEOGRAPHY",q:"Which country is famous for the city of Cairo?",a:["Egypt","Brazil","Canada"],correct:0,why:"Cairo is the capital of Egypt."},
+ {kind:"SPACE",q:"What do astronauts wear to stay safe in space?",a:["Raincoat","Spacesuit","Swimsuit"],correct:1,why:"Spacesuits provide protection in space."},
+ {kind:"NATURE",q:"Which of these is a mammal that can fly?",a:["Bat","Eagle","Butterfly"],correct:0,why:"Bats are the only mammals capable of sustained flight."},
+ {kind:"OCEANS",q:"What is the largest animal known to have lived on Earth?",a:["Blue whale","Great white shark","Giant squid"],correct:0,why:"The blue whale is the largest known animal."}
+];
+const challenges=[
+ {kind:"COUNTING",q:"A group of animals is waiting nearby. How many penguins do you see?",a:["2","3","4"],correct:1,why:"There are 3 penguins in this little group.",emoji:"🐧 🐧 🐧"},
+ {kind:"COUNTING",q:"Count the stars in the sky!",a:["4","5","6"],correct:1,why:"There are 5 shining stars.",emoji:"⭐ ⭐ ⭐ ⭐ ⭐"},
+ {kind:"HIDDEN TREASURE",q:"Which object is used to find direction while sailing?",a:["Compass","Crown","Paintbrush"],correct:0,why:"A compass helps sailors find directions.",emoji:"🧭"},
+ {kind:"ANIMAL KNOWLEDGE",q:"Which animal would you expect to see in the Arctic?",a:["Polar bear","Lion","Kangaroo"],correct:0,why:"Polar bears live in the Arctic region.",emoji:"🐻‍❄️"},
+ {kind:"PICTURE PUZZLE",q:"Which two shapes make a simple house?",a:["Square + triangle","Circle + star","Oval + diamond"],correct:0,why:"A square and triangle can make a simple house.",emoji:"🏠"},
+ {kind:"FLAG MATCH",q:"Which flag belongs to Japan?",a:["🇯🇵","🇧🇷","🇮🇹"],correct:0,why:"Japan's flag has a red circle on a white background.",emoji:"🏳️"},
+ {kind:"FLAG MATCH",q:"Which flag belongs to Italy?",a:["🇫🇷","🇮🇹","🇩🇪"],correct:1,why:"Italy's flag has green, white and red vertical bands.",emoji:"🚩"},
+ {kind:"NATURE",q:"Which animal makes a web?",a:["Spider","Dolphin","Deer"],correct:0,why:"Spiders spin silk webs.",emoji:"🕷️"},
+ {kind:"MATH",q:"You find 3 gold coins and then 2 more. How many coins?",a:["4","5","6"],correct:1,why:"3 + 2 = 5 coins.",emoji:"🪙 🪙 🪙 + 🪙 🪙"},
+ {kind:"SCIENCE",q:"What gives Earth most of its light and warmth?",a:["The Moon","The Sun","A volcano"],correct:1,why:"The Sun provides most of Earth's light and warmth.",emoji:"☀️"}
+];
+let scene,camera,renderer,clock;
+let ship,shipX=0,shipTarget=0,water,waterPositions=[];
+let islandGroup,clouds=[],birds=[],particles=[],stars3d=[];
+let score=0,stars=0,level=1,round=1,lives=3,timeLeft=25;
+let playing=false,paused=false,answered=false,soundOn=true;
+let currentQuestion=null,timerId=null,toastTime=0,elapsed=0;
+let streak=1,lastStreakDate="";
+let answerLock=false,roundDuration=25,pendingAdvanceAt=0;
+let skyLight,dayLight,worldObjects=[];
+let activeIsland=0,usedQuestions=[];
+function getDailyStreak(){
+ try{
+  const today=new Date().toISOString().slice(0,10);
+  const old=localStorage.getItem("wonderIslesDate")||"";
+  let count=Math.max(1,Number(localStorage.getItem("wonderIslesStreak"))||1);
+  if(old!==today){
+   const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+   count=old===yesterday?count+1:1;
+   localStorage.setItem("wonderIslesDate",today);
+   localStorage.setItem("wonderIslesStreak",String(count));
+  }
+  streak=count;lastStreakDate=today;
+ }catch(e){streak=1}
+}
+function saveBest(){
+ try{
+  const best=Number(localStorage.getItem("wonderIslesBest"))||0;
+  if(score>best)localStorage.setItem("wonderIslesBest",String(Math.floor(score)));
+ }catch(e){}
+}
+function playTone(freq=440,duration=.12,type="sine",volume=.05){
+ if(!soundOn)return;
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!window._wonderAudio)window._wonderAudio=new AC();
+  const ac=window._wonderAudio;
+  if(ac.state==="suspended")ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(Math.max(50,freq*.72),ac.currentTime+duration);
+  g.gain.setValueAtTime(volume,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);
+  o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+duration);
+ }catch(e){}
+}
+function soundCorrect(){playTone(660,.12);setTimeout(()=>playTone(880,.16),90);setTimeout(()=>playTone(1100,.18),180)}
+function soundWrong(){playTone(190,.2,"triangle",.06)}
+function makeMat(c,rough=.8,metal=0,emissive=0){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal,emissive,emissiveIntensity:emissive?0.35:0})}
+function addBox(parent,w,h,d,material,x,y,z){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function addSphere(parent,r,material,x,y,z,scaleY=1){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+ m.position.set(x,y,z);m.scale.y=scaleY;parent.add(m);return m;
+}
+function init(){
+ if(!window.THREE){
+  $("message").textContent="The 3D engine could not load. Please check your internet connection and reload the game.";
+  return;
+ }
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x8bb9d2);
+ scene.fog=new THREE.Fog(0x8bb9d2,42,130);
+ camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);
+ camera.position.set(0,8,18);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.15;
+ $("world").appendChild(renderer.domElement);
+ clock=new THREE.Clock();
+ scene.add(new THREE.HemisphereLight(0xe0f5ff,0x3d5061,1.35));
+ skyLight=new THREE.DirectionalLight(0xffe4b5,2);
+ skyLight.position.set(-10,18,10);skyLight.castShadow=true;scene.add(skyLight);
+ dayLight=new THREE.PointLight(0x4bd9e5,1.3,60);dayLight.position.set(0,8,-10);scene.add(dayLight);
+ buildWater();
+ buildSky();
+ buildShip();
+ buildClouds();
+ buildIsland(0);
+ window.addEventListener("resize",resize);
+ animate();
+}
+function buildWater(){
+ const geo=new THREE.PlaneGeometry(180,180,60,60);
+ geo.rotateX(-Math.PI/2);
+ waterPositions=geo.attributes.position.array.slice();
+ water=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x187b9c,roughness:.25,metalness:.28}));
+ water.position.set(0,-1.1,-38);scene.add(water);
+}
+function buildSky(){
+ const group=new THREE.Group();scene.add(group);
+ for(let i=0;i<260;i++){
+  const star=new THREE.Mesh(new THREE.SphereGeometry(rand(.025,.07),5,5),new THREE.MeshBasicMaterial({color:0xffffff}));
+  star.position.set(rand(-75,75),rand(8,45),rand(-120,20));group.add(star);stars3d.push(star);
+ }
+ const sun=new THREE.Mesh(new THREE.SphereGeometry(2.4,20,16),new THREE.MeshBasicMaterial({color:0xffdf9b}));
+ sun.position.set(-18,23,-65);scene.add(sun);
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(3.2,.08,8,50),new THREE.MeshBasicMaterial({color:0xffdba0,transparent:true,opacity:.55}));
+ halo.position.copy(sun.position);scene.add(halo);
+}
+function buildClouds(){
+ for(let i=0;i<14;i++){
+  const g=new THREE.Group();
+  const m=new THREE.MeshStandardMaterial({color:0xf0f7fa,roughness:1,transparent:true,opacity:.82});
+  for(let j=0;j<5;j++){
+   const s=new THREE.Mesh(new THREE.SphereGeometry(rand(1.1,2.2),10,8),m);
+   s.position.set(j*1.2,rand(-.3,.6),rand(-.3,.3));s.scale.y=.55;g.add(s);
+  }
+  g.position.set(rand(-45,45),rand(12,23),rand(-95,15));scene.add(g);clouds.push(g);
+ }
+}
+function buildShip(){
+ ship=new THREE.Group();
+ const hull=makeMat(0x75442b),trim=makeMat(0xe6b75d,.35,.4),sailMat=new THREE.MeshStandardMaterial({color:0xf2e8ca,side:THREE.DoubleSide});
+ const base=new THREE.Mesh(new THREE.CapsuleGeometry(.9,3.4,5,10),hull);
+ base.scale.set(1,.45,1);base.rotation.x=Math.PI/2;base.position.y=.05;ship.add(base);
+ addBox(ship,1.6,.35,3.5,trim,0,.05,0);
+ for(let side of [-1,1]){
+  addBox(ship,.1,.42,3.4,hull,side*.82,.35,0);
+  addSphere(ship,.18,trim,side*.8,.5,-1.65);
+ }
+ addBox(ship,.13,4,.13,trim,0,2,-.2);
+ const sail=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.6),sailMat);
+ sail.position.set(0,2.6,-.15);ship.add(sail);
+ const flag=new THREE.Mesh(new THREE.PlaneGeometry(.8,.45),new THREE.MeshStandardMaterial({color:0x35bdb2,side:THREE.DoubleSide}));
+ flag.position.set(0,4.1,-.2);ship.add(flag);
+ const prow=new THREE.Mesh(new THREE.ConeGeometry(.38,1.2,8),trim);
+ prow.rotation.x=-Math.PI/2;prow.position.set(0,.3,-2);ship.add(prow);
+ ship.position.set(0,-.5,8);scene.add(ship);
+}
+function clearIsland(){
+ if(islandGroup){scene.remove(islandGroup);islandGroup.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+ islandGroup=new THREE.Group();scene.add(islandGroup);
+}
+function buildIsland(index){
+ clearIsland();
+ const data=islands[index];
+ scene.background=new THREE.Color(data.sky);
+ scene.fog.color.setHex(data.sky);
+ water.material.color.setHex(data.water);
+ const land=makeMat(data.ground);
+ const rock=makeMat(0x6b7777);
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(10,14,3.4,9),land);
+ top.position.set(0,-.4,-28);top.castShadow=true;top.receiveShadow=true;islandGroup.add(top);
+ const underside=new THREE.Mesh(new THREE.ConeGeometry(7,12,8),rock);
+ underside.position.set(0,-7,-28);underside.rotation.x=Math.PI;islandGroup.add(underside);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(10.5,.22,8,60),makeMat(0x8ce8dd,.3,.2,0x14645c));
+ rim.position.set(0,1.2,-28);rim.rotation.x=Math.PI/2;islandGroup.add(rim);
+ addLandmark(data.landmark);
+ addTrees(index);
+ addFloatingParticles();
+ $("islandName").textContent=data.name;
+ $("islandSub").textContent=data.sub;
+ $("islandEmoji").textContent=data.emoji;
+}
+function addLandmark(kind){
+ const stone=makeMat(0xc3a67c),darkStone=makeMat(0x786c60),gold=makeMat(0xf4c66a,.3,.3,0x7a4810);
+ if(kind==="pyramid"){
+  for(let i=0;i<3;i++){
+   const p=new THREE.Mesh(new THREE.ConeGeometry(3-i*.55,5.5-i*.7,4),stone);
+   p.position.set((i-1)*5,2.5-i*.2,-29-i*.8);p.rotation.y=Math.PI/4;islandGroup.add(p);
+  }
+  const sph=new THREE.Mesh(new THREE.SphereGeometry(1.2,14,10),gold);sph.position.set(0,1.8,-20);islandGroup.add(sph);
+ }else if(kind==="colosseum"){
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(5,5,1.4,32,1,true),stone);base.position.set(0,1.3,-28);islandGroup.add(base);
+  for(let row=0;row<3;row++)for(let i=0;i<20;i++){
+   const a=i/20*Math.PI*2;
+   const x=Math.sin(a)*(5.1-row*.25),z=-28+Math.cos(a)*(5.1-row*.25);
+   const pillar=addBox(islandGroup,.45,1.3,.45,darkStone,x,1.8+row*1.35,z);
+   const arch=new THREE.Mesh(new THREE.TorusGeometry(.5,.12,6,12,Math.PI),stone);
+   arch.position.set(x,2.4+row*1.35,z);arch.rotation.y=a;islandGroup.add(arch);
+  }
+ }else if(kind==="wall"){
+  for(let i=0;i<13;i++){
+   const b=addBox(islandGroup,1.5,.9,.7,stone,-9+i*1.5,1.7+Math.sin(i*.7)*1.5,-29+Math.cos(i*.7)*3);
+   b.rotation.y=Math.sin(i*.7)*.2;
+   if(i%3===0)addBox(islandGroup,.5,.5,.7,darkStone,-9+i*1.5,2.35+Math.sin(i*.7)*1.5,-29+Math.cos(i*.7)*3);
+  }
+ }else if(kind==="forest"){
+  for(let i=0;i<24;i++){
+   const x=rand(-8,8),z=rand(-36,-21);
+   addBox(islandGroup,.3,2,.3,makeMat(0x65452a),x,1,z);
+   addSphere(islandGroup,rand(1,1.7),makeMat(pick([0x267d4a,0x358b54,0x1c6540])),x,2.6,z,1.2);
+  }
+ }else if(kind==="ice"){
+  for(let i=0;i<9;i++){
+   const ice=new THREE.Mesh(new THREE.ConeGeometry(rand(1,2),rand(3,7),5),makeMat(0xd9f6ff,.22,.1,0x397e9a));
+   ice.position.set(rand(-8,8),rand(2,4),rand(-35,-22));islandGroup.add(ice);
+  }
+ }else if(kind==="space"){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(5,.35,12,60),gold);ring.position.set(0,3,-29);ring.rotation.x=.5;islandGroup.add(ring);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,2,16),makeMat(0x7ca7d2,.3,.5));hub.position.set(0,3,-29);islandGroup.add(hub);
+  for(let i=0;i<6;i++){
+   const panel=addBox(islandGroup,2.6,.12,1.5,makeMat(0x28558a,.3,.6),Math.cos(i)*6,3, -29+Math.sin(i)*6);
+   panel.rotation.y=i*Math.PI/3;
+  }
+ }else if(kind==="atlantis"){
+  for(let i=0;i<5;i++){
+   const col=new THREE.Mesh(new THREE.CylinderGeometry(.4,.55,4,10),makeMat(0x8dd8d4,.25,.25,0x125c74));
+   col.position.set(-5+i*2.5,2,-29);islandGroup.add(col);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(.8,1,4),gold);cap.position.set(-5+i*2.5,4.4,-29);islandGroup.add(cap);
+  }
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(3,16,12,0,Math.PI*2,0,Math.PI/2),makeMat(0x7ed7e8,.2,.2,0x146e83));dome.position.set(0,1,-34);islandGroup.add(dome);
+ }else if(kind==="volcano"){
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(6,9,9),makeMat(0x403638));cone.position.set(0,4,-29);islandGroup.add(cone);
+  const lava=new THREE.Mesh(new THREE.TorusGeometry(1.5,.3,8,24),makeMat(0xff6c20,.25,.1,0xff3b00));lava.position.set(0,8,-29);lava.rotation.x=Math.PI/2;islandGroup.add(lava);
+  for(let i=0;i<20;i++){
+   const ember=new THREE.Mesh(new THREE.SphereGeometry(.1,5,5),new THREE.MeshBasicMaterial({color:0xffa13c}));
+   ember.position.set(rand(-3,3),rand(8,13),rand(-32,-26));islandGroup.add(ember);particles.push({mesh:ember,life:rand(1,3),vy:rand(.3,1),decor:true,baseY:ember.position.y});
+  }
+ }
+}
+function addTrees(index){
+ if(index===3||index===0||index===2){
+  const trunk=makeMat(0x704b2a),leaf=makeMat(index===3?0x258b4e:0x527c4d);
+  for(let i=0;i<12;i++){
+   const x=rand(-9,9),z=rand(-37,-20);
+   addBox(islandGroup,.25,1.5,.25,trunk,x,1,z);
+   addSphere(islandGroup,rand(.7,1.2),leaf,x,2,z,1.3);
+  }
+ }
+}
+function addFloatingParticles(){
+ for(let i=0;i<35;i++){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(rand(.035,.09),5,5),new THREE.MeshBasicMaterial({color:pick([0xffe29a,0x72f6ec,0xffffff])}));
+  m.position.set(rand(-13,13),rand(0,9),rand(-50,-12));islandGroup.add(m);
+  particles.push({mesh:m,life:rand(2,6),decor:true,baseY:m.position.y});
+ }
+}
+function updateScene(dt){
+ elapsed+=dt;
+ const pos=water.geometry.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=waterPositions[i*3],z=waterPositions[i*3+2];
+  pos.array[i*3+1]=Math.sin(x*.12+elapsed*1.4)*.18+Math.cos(z*.16+elapsed)*.16;
+ }
+ pos.needsUpdate=true;water.geometry.computeVertexNormals();
+ clouds.forEach((c,i)=>{c.position.x+=dt*(.5+i%3*.15);if(c.position.x>55)c.position.x=-55});
+ ship.position.x+=(shipTarget-ship.position.x)*Math.min(1,dt*3);
+ ship.position.y=-.5+Math.sin(elapsed*2)*.15;
+ ship.rotation.z=(shipTarget-ship.position.x)*-.025;
+ ship.rotation.x=Math.sin(elapsed*1.4)*.025;
+ camera.position.x+=(ship.position.x*.25-camera.position.x)*dt;
+ camera.position.y=8.3+Math.sin(elapsed*.4)*.3;
+ camera.lookAt(ship.position.x*.12,1,-16);
+ dayLight.intensity=1.1+Math.sin(elapsed*.12)*.35;
+ particles.forEach(p=>{
+  if(p.decor){
+   p.mesh.position.y=p.baseY+Math.sin(elapsed*1.8+p.life)*.35;
+   p.mesh.rotation.y+=dt;
+  }else{
+   p.life-=dt;p.mesh.position.y+=dt*(p.vy||.4);
+   if(p.life<=0){scene.remove(p.mesh)}
+  }
+ });
+ stars3d.forEach(s=>{s.material.opacity=.5+Math.sin(elapsed*2+s.position.x)*.5});
+}
+function chooseQuestion(){
+ const pool=[...questions,...challenges];
+ let q;
+ const available=pool.filter((item,i)=>!usedQuestions.includes(item.q));
+ if(available.length===0)usedQuestions=[];
+ const candidates=available.length?available:pool;
+ q=pick(candidates);
+ usedQuestions.push(q.q);
+ if(usedQuestions.length>pool.length*.65)usedQuestions=usedQuestions.slice(-Math.floor(pool.length*.3));
+ const difficulty=Math.min(5,Math.floor((round-1)/5));
+ if(difficulty>0&&Math.random()<.25){
+  q={...q,q:q.q+" Think carefully!",a:q.a.slice()};
+ }
+ return {...q};
+}
+function startRound(){
+ if(!playing||paused)return;
+ answered=false;answerLock=false;
+ timeLeft=roundDuration=Math.max(13,25-Math.min(10,Math.floor((round-1)/4)));
+ currentQuestion=chooseQuestion();
+ $("type").textContent=currentQuestion.kind+" · WONDER CHALLENGE";
+ $("challengeEmoji").textContent=currentQuestion.emoji||"";
+ $("question").textContent=currentQuestion.q;
+ $("feedback").textContent="";
+ $("progressFill").style.width="100%";
+ $("choices").innerHTML="";
+ const answers=currentQuestion.a.map((label,index)=>({label,index}));
+ for(let i=answers.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[answers[i],answers[j]]=[answers[j],answers[i]]}
+ answers.forEach(item=>{
+  const b=document.createElement("button");
+  b.className="choice";b.textContent=item.label;
+  b.addEventListener("click",()=>answer(item.index,b));
+  $("choices").appendChild(b);
+ });
+ updateHUD();
+}
+function scheduleAdvance(delay){
+ pendingAdvanceAt=Date.now()+delay;
+ setTimeout(tryAdvance,delay);
+}
+function tryAdvance(){
+ if(!playing||!pendingAdvanceAt||paused)return;
+ const wait=pendingAdvanceAt-Date.now();
+ if(wait>0){setTimeout(tryAdvance,wait);return}
+ pendingAdvanceAt=0;
+ round++;
+ level=1+Math.floor((round-1)/5);
+ const nextIsland=Math.floor((round-1)/2)%islands.length;
+ if(nextIsland!==activeIsland){
+  activeIsland=nextIsland;
+  buildIsland(activeIsland);
+  showToast("🌍 "+islands[activeIsland].name);
+ }
+ startRound();
+}
+function answer(index,button){
+ if(!playing||paused||answered||answerLock)return;
+ answered=true;answerLock=true;
+ const correct=index===currentQuestion.correct;
+ [...$("choices").children].forEach(b=>b.disabled=true);
+ if(correct){
+  const bonus=Math.max(0,Math.floor(timeLeft));
+  const points=100+bonus*3+Math.min(level*5,100);
+  score=safeNum(score+points);
+  stars=safeNum(stars+1);
+  button.classList.add("correct");
+  $("feedback").textContent="✨ Correct! "+currentQuestion.why;
+  soundCorrect();
+  showToast(pick(["⭐ WONDERFUL!","✨ AMAZING!","🌟 GREAT DISCOVERY!","🎉 BRILLIANT!"]));
+ }else{
+  lives=Math.max(0,lives-1);
+  button.classList.add("wrong");
+  $("feedback").textContent="Not quite! "+currentQuestion.why;
+  soundWrong();
+ }
+ updateHUD();
+ if(lives<=0){
+  setTimeout(()=>endGame(),1100);
+  return;
+ }
+ scheduleAdvance(1350);
+}
+function updateHUD(){
+ $("score").textContent=Math.floor(Math.max(0,safeNum(score)));
+ $("stars").textContent=Math.floor(Math.max(0,safeNum(stars)));
+ $("level").textContent=Math.floor(Math.max(1,safeNum(level)));
+ $("round").textContent=Math.floor(Math.max(1,safeNum(round)));
+ $("lives").textContent=Math.floor(Math.max(0,safeNum(lives)));
+ $("timer").textContent=Math.ceil(Math.max(0,safeNum(timeLeft)));
+}
+function showToast(text){
+ $("toast").textContent=text;$("toast").style.opacity=1;toastTime=1.4;
+}
+function tick(dt){
+ if(!playing||paused||answered)return;
+ timeLeft=Math.max(0,timeLeft-dt);
+ $("timer").textContent=Math.ceil(timeLeft);
+ $("progressFill").style.width=clamp(timeLeft/roundDuration*100,0,100)+"%";
+ if(timeLeft<=0){
+  answered=true;lives=Math.max(0,lives-1);
+  $("feedback").textContent="Time is up! "+currentQuestion.why;
+  $("choices").querySelectorAll("button").forEach(b=>b.disabled=true);
+  updateHUD();
+  if(lives<=0){setTimeout(endGame,1000);return}
+  scheduleAdvance(1500);
+ }
+}
+function startGame(){
+ score=0;stars=0;level=1;round=1;lives=3;activeIsland=0;usedQuestions=[];
+ playing=true;paused=false;answered=false;pendingAdvanceAt=0;
+ getDailyStreak();buildIsland(0);
+ $("overlay").style.display="none";$("hud").style.display="block";
+ startRound();playTone(440,.2);updateHUD();
+}
+function endGame(){
+ playing=false;paused=false;pendingAdvanceAt=0;saveBest();
+ const best=Number(localStorage.getItem("wonderIslesBest"))||Math.floor(score);
+ $("hud").style.display="none";$("overlay").style.display="flex";
+ $("message").innerHTML="Your adventure has ended!<br><br>🏆 Score: <b>"+Math.floor(score)+"</b><br>⭐ Stars earned: <b>"+Math.floor(stars)+"</b><br>🌍 Rounds explored: <b>"+Math.max(0,round-1)+"</b><br>🔥 Daily streak: <b>"+streak+" day(s)</b><br>Best score: <b>"+best+"</b>";
+ $("mainBtn").textContent="SAIL AGAIN";
+ $("mainBtn").onclick=startGame;
+}
+function pauseGame(){
+ if(!playing)return;
+ paused=!paused;
+ if(paused){
+  $("overlay").style.display="flex";$("hud").style.display="none";
+  $("message").textContent="Your magical ship is safely anchored. Take a breath, explorer. Your adventure is waiting!";
+  $("mainBtn").textContent="RESUME ADVENTURE";
+  $("mainBtn").onclick=resumeGame;
+ }else resumeGame();
+}
+function resumeGame(){
+ paused=false;playing=true;
+ $("overlay").style.display="none";$("hud").style.display="block";
+ $("mainBtn").onclick=startGame;
+ tryAdvance();
+}
+function resize(){
+ if(!camera||!renderer)return;
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+}
+function animate(){
+ requestAnimationFrame(animate);
+ if(!renderer)return;
+ const dt=Math.min(.045,clock.getDelta()||0);
+ updateScene(dt);
+ tick(dt);
+ if(toastTime>0){toastTime-=dt;if(toastTime<=0)$("toast").style.opacity=0}
+ renderer.render(scene,camera);
+}
+$("mainBtn").onclick=startGame;
+$("pause").addEventListener("click",pauseGame);
+$("sound").addEventListener("click",()=>{
+ soundOn=!soundOn;$("sound").textContent=soundOn?"♫":"♪";
+ if(soundOn)playTone(600,.1);
+});
+window.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight"," ","a","d","A","D"].includes(e.key))e.preventDefault();
+ if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")shipTarget=clamp(shipTarget-2.2,-8,8);
+ if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")shipTarget=clamp(shipTarget+2.2,-8,8);
+ if(e.key===" "&&playing&&!paused&&currentQuestion){
+  const first=$("choices").querySelector("button:not(:disabled)");
+  if(first)first.click();
+ }
+ if(e.key==="Escape"||e.key==="p"||e.key==="P")pauseGame();
+});
+let drag=false,lastX=0;
+$("world").addEventListener("pointerdown",e=>{drag=true;lastX=e.clientX});
+window.addEventListener("pointerup",()=>drag=false);
+window.addEventListener("pointermove",e=>{
+ if(!drag||!playing||paused)return;
+ const dx=e.clientX-lastX;lastX=e.clientX;
+ shipTarget=clamp(shipTarget+dx*.035,-8,8);
+});
+init();
+})();
+</script>
+</body>
+</html>
